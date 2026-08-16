@@ -1,0 +1,85 @@
+services:
+  web:
+    image: nginx:stable-alpine
+    container_name: lab-web
+    hostname: web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./web/index.html:/usr/share/nginx/html/index.html:ro
+    networks:
+      labnet:
+        ipv4_address: 192.168.56.10
+    depends_on:
+      - database
+
+  database:
+    image: mariadb:11
+    container_name: lab-db
+    hostname: database
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpass123
+      MARIADB_DATABASE: university_lab
+      MARIADB_USER: labuser
+      MARIADB_PASSWORD: labpass123
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      labnet:
+        ipv4_address: 192.168.56.20
+
+  file:
+    build:
+      context: ./samba
+    container_name: lab-file
+    hostname: file
+    restart: unless-stopped
+   
+    volumes:
+      - ./shared:/srv/share
+    networks:
+      labnet:
+        ipv4_address: 192.168.56.30
+
+  monitoring:
+    image: netdata/netdata:stable
+    container_name: lab-monitoring
+    hostname: monitoring
+    restart: unless-stopped
+    ports:
+      - "19999:19999"
+    cap_add:
+      - SYS_PTRACE
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    volumes:
+      - netdata_config:/etc/netdata
+      - netdata_lib:/var/lib/netdata
+      - netdata_cache:/var/cache/netdata
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/group:/host/etc/group:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      labnet:
+        ipv4_address: 192.168.56.40
+
+networks:
+  labnet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.56.0/24
+          gateway: 192.168.56.1
+
+volumes:
+  db_data:
+  netdata_config:
+  netdata_lib:
+  netdata_cache:
